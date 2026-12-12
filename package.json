@@ -1,0 +1,47 @@
+{
+  "name": "obsidian-pi-scheduled-agents",
+  "version": "0.2.18",
+  "description": "Create and schedule Pi agents to organize notes with local models.",
+  "main": "main.js",
+  "private": true,
+  "scripts": {
+    "dev": "node esbuild.config.mjs",
+    "build": "tsc --noEmit --skipLibCheck && node esbuild.config.mjs production",
+    "smoke": "esbuild scripts/smoke-test.ts --bundle --platform=node --format=cjs --alias:obsidian=./scripts/obsidian-stub.cjs --outfile=scripts/.smoke.cjs --log-level=warning && node scripts/.smoke.cjs",
+    "ext-test": "esbuild scripts/ext-test.ts --bundle --platform=node --format=cjs --alias:obsidian=./scripts/obsidian-stub.cjs --outfile=scripts/.ext-test.cjs --log-level=warning && node scripts/.ext-test.cjs",
+    "pretest": "node scripts/clean-test-build.mjs",
+    "test": "esbuild \"test/*.test.ts\" --bundle --platform=node --format=cjs --alias:obsidian=./scripts/obsidian-stub.cjs --alias:typebox=./scripts/typebox-stub.cjs --outdir=test/.build --log-level=warning && node --test \"test/.build/*.test.js\" \"test/*.test.mjs\"",
+    "version": "node scripts/sync-version.mjs",
+    "confine-test": "esbuild scripts/confine-test.ts --bundle --platform=node --format=cjs --alias:obsidian=./scripts/obsidian-stub.cjs --outfile=scripts/.confine-test.cjs --log-level=warning && node scripts/.confine-test.cjs",
+    "agent-run-test": "esbuild scripts/agent-run-test.ts --bundle --platform=node --format=cjs --alias:obsidian=./scripts/obsidian-stub.cjs --outfile=scripts/.agent-run-test.cjs --log-level=warning && node scripts/.agent-run-test.cjs",
+    "lint": "eslint src manifest.json",
+    "lint:scanner": "eslint --config eslint.scanner.config.mjs src pi-ext manifest.json",
+    "pi-rpc-test": "esbuild scripts/pi-rpc-integration.ts --bundle --platform=node --format=cjs --alias:obsidian=./scripts/obsidian-stub.cjs --outfile=scripts/.pi-rpc-integration.cjs --log-level=warning && node scripts/.pi-rpc-integration.cjs"
+  },
+  "keywords": [
+    "obsidian",
+    "pi",
+    "agent"
+  ],
+  "license": "MIT",
+  "devDependencies": {
+    "@types/node": "^22.0.0",
+    "builtin-modules": "^4.0.0",
+    "esbuild": "^0.25.0",
+    "eslint": "^9.39.5",
+    "eslint-plugin-obsidianmd": "^0.6.0",
+    "obsidian": "latest",
+    "tslib": "^2.8.0",
+    "typescript": "^5.6.0",
+    "typescript-eslint": "^8.75.0",
+    "yaml": "^2.9.1"
+  },
+  "author": "jccmak",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/jccmak/pi-scheduled-agents.git"
+  },
+  "dependencies": {
+    "diff": "^9.0.0"
+  }
+}

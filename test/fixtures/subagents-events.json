@@ -1,0 +1,19 @@
+{
+ "statusLine": "PI_SUBAGENT_ASYNC_JSON:{\"kind\":\"pi-subagents.async-status-snapshot\",\"version\":1,\"generatedAt\":1796479239502,\"caps\":{\"maxRuns\":20,\"maxChildrenPerNode\":8,\"maxDepth\":3,\"maxStringLength\":160,\"maxSerializedBytes\":32768},\"omitted\":{\"runs\":0,\"children\":0,\"byteLimitExceeded\":false},\"runs\":[{\"id\":\"3ab3217c-fb72-4ea7-9f7a-29d652ea3b55\",\"kind\":\"subagent\",\"label\":\"librarian\",\"state\":\"running\",\"startedAt\":1796479239462,\"updatedAt\":1796479239462,\"activity\":{\"lastActivityAt\":1796479239462},\"children\":[{\"id\":\"step:0\",\"kind\":\"step\",\"label\":\"librarian\",\"state\":\"queued\",\"agent\":\"librarian\",\"model\":\"lmstudio/google/gemma-4-26b-a4b\"}]}]}",
+ "notify": {
+  "details": {
+   "runs": [
+    {
+     "agent": "librarian",
+     "status": "completed",
+     "asyncDir": "C:\\FixtureVault\\.pi-temp\\async",
+     "durationMs": 43055,
+     "runId": "3ab3217c-fb72-4ea7-9f7a-29d652ea3b55",
+     "sessionLabel": "Session file",
+     "sessionValue": "C:\\FixtureVault\\.pi-temp\\session.jsonl"
+    }
+   ]
+  },
+  "content": "Background task completed: **librarian**\n\nlibrarian:\nThe note `hello.md` contains the secret word, which is **pineapple**.\n\nRetention-managed async directory: C:\\FixtureVault\\.pi-temp\\async\n\nSession file: C:\\FixtureVault\\.pi-temp\\session.jsonl\n\nParent action: Read the saved results above and resume the already-authorized parent task, or report completion. If approval is required, explicitly ask the user. Do not silently yield, rerun completed work, or infer new authorization."
+ }
+}

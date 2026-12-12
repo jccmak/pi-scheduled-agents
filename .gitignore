@@ -1,0 +1,21 @@
+node_modules/
+main.js
+*.map
+data.json
+/.obsidian-dev-vault
+scripts/.smoke.cjs
+scripts/.ext-test.cjs
+test/.unit.test.cjs
+scripts/.install-test.cjs
+scripts/.confine-test.cjs
+scripts/.agent-run-test.cjs
+test/.build/
+
+# Private development material
+/docs/competition/
+/docs/private/
+/docs/motivation/vision-original-notes.md
+/docs/superpowers/plans/
+/.superpowers/
+
+scripts/.pi-rpc-integration.cjs
