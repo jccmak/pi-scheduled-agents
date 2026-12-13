@@ -605,7 +605,18 @@ test("buildTaskMessage: each drafted note is clipped to 4000 characters and all 
 	assert.doesNotMatch(task, /d{10}/);
 });
 
-test("runAgent: the run log records startedAt, the trigger and the pipeline, and run_end records finishedAt", async () => {
+test("runAgent: the run log records startedAt, the trigger and the pipeline, and run_end records finishedAt", async (t) => {
+	// Force the final disk write to finish after the run's other cleanup work.
+	const originalWrite = fs.WriteStream.prototype._write;
+	const originalWritev = fs.WriteStream.prototype._writev;
+	t.mock.method(fs.WriteStream.prototype, "_write", function (this: fs.WriteStream, chunk, encoding, callback) {
+		if (String(chunk).includes('"type":"run_end"')) setTimeout(() => originalWrite.call(this, chunk, encoding, callback), 100);
+		else originalWrite.call(this, chunk, encoding, callback);
+	});
+	t.mock.method(fs.WriteStream.prototype, "_writev", function (this: fs.WriteStream, chunks, callback) {
+		if (chunks.some(({ chunk }) => String(chunk).includes('"type":"run_end"'))) setTimeout(() => originalWritev.call(this, chunks, callback), 100);
+		else originalWritev.call(this, chunks, callback);
+	});
 	const dir = tmpDir();
 	writeFiles(dir, { "Inbox/Idea.md": "# Idea\n", "Agents/digest.md": "x" });
 	const scratch = tmpDir();

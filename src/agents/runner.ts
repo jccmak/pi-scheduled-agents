@@ -1,6 +1,7 @@
 import { randomBytes } from "crypto";
 import * as fs from "fs";
 import * as path from "path";
+import { finished } from "node:stream/promises";
 import { PiRecord, PiRpcClient, RpcTimeoutError } from "../rpc";
 import type { LaunchSpec } from "../runtime";
 import { AgentSpec, expandTemplate } from "./agentFile";
@@ -381,6 +382,7 @@ export async function runAgent(
 
 	let client: PiRpcClient | null = null;
 	let log: fs.WriteStream | null = null;
+	let logFinished: Promise<Error | null> | null = null;
 	let registered = false;
 	// Set when pi exits; its stderr tail says why, so it's preferred over a generic error below.
 	let exited = "";
@@ -388,6 +390,8 @@ export async function runAgent(
 		fs.mkdirSync(path.dirname(logPath), { recursive: true });
 		const out = fs.createWriteStream(logPath);
 		log = out;
+		// Attach the error handler immediately, including for asynchronous open errors.
+		logFinished = finished(out).then(() => null, (error: unknown) => error instanceof Error ? error : new Error(String(error)));
 		let task = await buildTaskMessage(spec, host.vault, policy, now, host.agentsFolder, opts.revision ? new Map() : opts.linkedNotes, opts.previous, !!opts.revision);
 		if (opts.revision) {
 			task += "\n\n# Requested revisions\nRevise only the selected proposals below. Use the current source text as the base, preserve unrelated content, and stage changes for review. Do not write outside these targets.\n";
@@ -555,6 +559,11 @@ export async function runAgent(
 		}
 		log?.write(JSON.stringify({ type: "run_end", ...result, staged: result.staged ? { root: staging.root, changes: result.staged.changes.length } : null }) + "\n");
 		log?.end();
+		const logError = await logFinished;
+		if (logError) {
+			result.status = "failed";
+			result.error = (result.error ? result.error + "; " : "") + `couldn't finish the run log: ${logError.message}`;
+		}
 	}
 	return result;
 }
