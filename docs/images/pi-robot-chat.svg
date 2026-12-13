@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" width="100" height="100" role="img" aria-label="Pi chat robot">
+  <g fill="none" stroke="#8b5cf6" stroke-width="6" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M20 12h60a12 12 0 0 1 12 12v40a12 12 0 0 1-12 12H31L9 91V24a12 12 0 0 1 11-12Z"/>
+    <rect x="30" y="33" width="40" height="29" rx="7"/>
+    <path d="M50 33v-9m-5 29h10"/>
+  </g>
+  <g fill="#8b5cf6"><circle cx="41" cy="44" r="3.5"/><circle cx="59" cy="44" r="3.5"/></g>
+</svg>

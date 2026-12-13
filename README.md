@@ -1,6 +1,6 @@
 # Pi Scheduled Agents
 
-<img src="docs/images/pi-scheduled-agents-logo.png" alt="Pi Scheduled Agents logo" width="160">
+<img src="docs/images/pi-robot-chat.svg" alt="Pi Scheduled Agents robot in a chat bubble" width="160">
 
 Bring your own [Pi](https://pi.dev) and schedule agents in Obsidian using a local model. Start from chat, save an agent as a Markdown note, and preview its changes before running it on a schedule.
 
