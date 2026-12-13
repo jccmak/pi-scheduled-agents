@@ -2,9 +2,9 @@
 
 Bring your own [Pi](https://pi.dev) and schedule agents in Obsidian using a local model. Start from chat, save an agent as a Markdown note, and preview its changes before running it on a schedule.
 
-## Use at your own risk
+## A note on safety
 
-You are responsible for the models, providers, Pi packages and extensions you enable. Back up your vault and review AI-generated changes. Chat tools and approved agent runs can change files; shell commands and extensions run with your account's permissions, and model providers receive your data. The [MIT license](LICENSE) contains the warranty disclaimer and limitation of liability, subject to applicable law.
+Back up your vault and review AI-generated changes before applying them. Chat tools and approved agent runs can change files, while shell commands and extensions run with your account's permissions. Your choice of model provider determines where model requests are sent. Choose Pi packages and extensions you trust. The project is provided under the [MIT license](LICENSE).
 
 ## Bring your own Pi
 
@@ -24,7 +24,7 @@ The plugin forces Pi offline: in Pi 1.8.0 this skips automatic package installat
 
 ## Install in a vault
 
-1. Get the built `main.js`, `manifest.json` and `styles.css`. To build from this repository, run `npm ci` and `npm run build` at its root.
+1. Download `main.js`, `manifest.json` and `styles.css` from the [latest GitHub release](https://github.com/jccmak/pi-scheduled-agents/releases/latest). To build from this repository instead, run `npm ci` and `npm run build` at its root.
 2. Copy the three files into `<vault>/.obsidian/plugins/pi-copilot/`. Create the `pi-copilot` folder if needed.
 3. Reopen the vault and enable **Pi Scheduled Agents** under **Settings → Community plugins**.
 

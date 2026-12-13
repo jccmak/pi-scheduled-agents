@@ -2,7 +2,7 @@ import esbuild from "esbuild";
 import process from "process";
 import fs from "fs";
 import path from "path";
-import builtins from "builtin-modules";
+import { builtinModules } from "node:module";
 import { deployToVault, readDevVault } from "./scripts/dev-vault.mjs";
 import { rawPlugin } from "./scripts/raw-plugin.mjs";
 
@@ -37,8 +37,8 @@ const context = await esbuild.context({
 		"electron",
 		"@codemirror/*",
 		"@lezer/*",
-		...builtins,
-		...builtins.map((m) => `node:${m}`),
+		...builtinModules,
+		...builtinModules.filter((m) => !m.startsWith("node:")).map((m) => `node:${m}`),
 	],
 	format: "cjs",
 	target: "es2021",
