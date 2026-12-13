@@ -105,3 +105,29 @@ test("previous managed installation falls back to a validated explicit Node", as
 	const spec = await resolveLaunch({ piSource: "managed", piPath: "", nodePath: process.execPath, managedDir: dir, env: "" });
 	assert.equal(spec.command, process.execPath);
 });
+
+
+test("package roots resolve a linked ancestor with missing descendants", (t) => {
+	const root = fs.mkdtempSync(path.join(os.tmpdir(), "pi-ancestor-link-"));
+	t.after(() => fs.rmSync(root, { recursive: true, force: true }));
+	const actual = path.join(root, "real");
+	const alias = path.join(root, "alias");
+	const agent = path.join(actual, "agent");
+	fs.mkdirSync(agent, { recursive: true });
+	try { fs.symlinkSync(actual, alias, process.platform === "win32" ? "junction" : "dir"); }
+	catch { t.skip("cannot create a directory link on this machine"); return; }
+	const aliasAgent = path.join(alias, "agent");
+	// npm does not exist; the existing alias must still be resolved for both paths.
+	assert.deepEqual(subagentPackageRoots({ OBSIDIAN_PI_AGENT_DIR: aliasAgent }), [path.join(aliasAgent, "npm")]);
+	assert.deepEqual(subagentPackageRoots({ OBSIDIAN_PI_AGENT_DIR: aliasAgent, OBSIDIAN_PI_VAULT: actual }), []);
+	assert.ok(subagentPackageRoots({ OBSIDIAN_PI_AGENT_DIR: aliasAgent, OBSIDIAN_PI_VAULT: actual, OBSIDIAN_PI_TRUST_VAULT: "1" }).includes(path.join(aliasAgent, "npm")));
+});
+
+test("a dangling npm-root link is not trusted", (t) => {
+	const root = fs.mkdtempSync(path.join(os.tmpdir(), "pi-dangling-link-"));
+	t.after(() => fs.rmSync(root, { recursive: true, force: true }));
+	const agent = path.join(root, "agent"); fs.mkdirSync(agent);
+	try { fs.symlinkSync(path.join(root, "missing"), path.join(agent, "npm"), process.platform === "win32" ? "junction" : "dir"); }
+	catch { t.skip("cannot create a directory link on this machine"); return; }
+	assert.deepEqual(subagentPackageRoots({ OBSIDIAN_PI_AGENT_DIR: agent }), []);
+});

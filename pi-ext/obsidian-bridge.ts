@@ -30,10 +30,30 @@ type RegisterChildExtensions = (input: {
 	requireForAllRunners?: boolean;
 }) => { dispose(): void };
 
+/** Resolve existing aliases even when a descendant does not exist yet. */
+function canonicalPackagePath(input: string): string {
+	let candidate = path.resolve(input);
+	let suffix = "";
+	for (;;) {
+		try { return path.join(fs.realpathSync.native(candidate), suffix); }
+		catch (error) {
+			if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
+			// A dangling symlink exists but its target does not. It is not a safe
+			// missing descendant and must not be treated as a trusted directory.
+			try { fs.lstatSync(candidate); throw error; }
+			catch (statError) { if ((statError as NodeJS.ErrnoException).code !== "ENOENT" || statError === error) throw statError; }
+			const parent = path.dirname(candidate);
+			if (parent === candidate) throw error;
+			suffix = path.join(path.basename(candidate), suffix);
+			candidate = parent;
+		}
+	}
+}
+
 /** Return only configured roots whose real paths respect vault trust. */
 export function subagentPackageRoots(env: NodeJS.ProcessEnv): string[] {
 	const roots: string[] = [];
-	const real = (p: string) => fs.existsSync(p) ? fs.realpathSync(p) : path.resolve(p);
+	const real = canonicalPackagePath;
 	const outside = (base: string, candidate: string) => {
 		const relative = path.relative(base, candidate);
 		return relative !== "" && (relative === ".." || relative.startsWith(`..${path.sep}`) || path.isAbsolute(relative));
