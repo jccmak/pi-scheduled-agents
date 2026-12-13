@@ -14,7 +14,7 @@ plugin has passed Obsidian's review.
 | Desktop-only declaration | `isDesktopOnly: true`, required by Node.js and Electron use. |
 | README disclosures | Describes model requests, network contacts, provider choice, and files outside the vault. Keep it aligned with any changes to runtime, skills, packages, or model requests. |
 | License notices | MIT project license is present. The bundled `diff` dependency's full BSD-3-Clause notice is in `THIRD-PARTY-NOTICES.md` and embedded in `main.js` for in-app binary distribution. |
-| Release assets | No submission release verified. A release needs a plain `x.y.z` tag matching `manifest.json`, with `main.js`, `manifest.json`, and optionally `styles.css` attached. |
+| Release assets | A private draft for `0.2.18` contains `main.js`, `manifest.json`, and `styles.css`. A published release with the matching plain `x.y.z` tag is required for submission. |
 
 ## Install policy and runtime
 
@@ -24,19 +24,18 @@ The vault trust setting explicitly selects `--approve` or `--no-approve`. This d
 
 ## Validation status
 
-On 2026-12-12, the release candidate built on Windows and Linux with identical `main.js` hashes. The clean test run passed 543 tests with five link tests skipped on Windows; all 548 passed on Linux. In Obsidian 1.15.1 on Windows, version 0.2.18 loaded in a synthetic vault, opened its chat and agents panels, and received a local-model reply. Isolated Pi 1.8.0 tests covered offline missing-package behavior, project trust on and off, and a foreground pi-subagents 0.90.0 child blocked from reading outside its vault. The prior candidate passed Windows, macOS, and Linux CI after fixing a macOS path-alias issue; rerun CI for subsequent changes. Other Pi versions, slash commands, background children, a real macOS Obsidian session and the declared minimum Obsidian version still need testing.
+On 2026-12-12, the release candidate built on Windows and Linux with identical `main.js` hashes. The clean test run passed 543 tests with five link tests skipped on Windows; all 548 passed on Linux. In Obsidian 1.15.1 on Windows, version 0.2.18 loaded in a synthetic vault, opened its chat and agents panels, and received a local-model reply. Isolated Pi 1.8.0 tests covered offline missing-package behavior, project trust on and off, and a foreground pi-subagents 0.90.0 child blocked from reading outside its vault. The candidate passed Windows, macOS, and Linux CI; rerun CI for subsequent changes. Other Pi versions, slash commands, background children, a real macOS Obsidian session and the declared minimum Obsidian version still need testing.
 
 The scanner approximation (`npm run lint:scanner`) reported 0 errors and 880 warnings on Windows. It has a reviewed line-scoped suppression for dynamically importing an explicitly declared local Pi subagents hook after trust and path checks. These checks do not establish the identity of the active extension; slash-command and alternate-copy paths remain open and require directory review. The npm audit of development-only lint dependencies also reports four moderate transitive advisories; reassess before release. The directory's own scanner remains authoritative.
 
 ## Repository and trust cleanup
 
-- The working tree ignores local private notes, plans, research, and test
-  artifacts. Audit all reachable public Git history as well: ignoring or
-  deleting a file does not remove it from earlier commits. If it contains
-  material that should not be public, publish from cleaned history or remove
-  that material from the public repository history before continuing. The current
-  `main` history contains `docs/motivation/vision-original-notes.md` in an earlier
-  commit; do not make this history public without reviewing it.
+- The original private repository contains earlier private notes in its Git
+  history and must not be made public without a history audit. The prepared
+  `jccmak/pi-scheduled-agents` repository was initialized from a reviewed
+  source snapshot with fresh history. Continue reviewing every file and all
+  reachable history before public release: ignoring or deleting a file does
+  not remove it from earlier commits.
 - Verify Pi version compatibility and whether explicit project-trust overrides behave as documented.
 - Run `npm run lint:scanner` and review remaining findings with the official [Obsidian ESLint plugin](https://github.com/obsidianmd/eslint-plugin). The local approximation is not the directory scanner. The directory also checks manifest, releases,
   source code, and build verification. See the [review FAQ](https://docs.obsidian.md/community-directory/faq).
