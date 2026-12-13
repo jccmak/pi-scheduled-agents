@@ -109,11 +109,13 @@ function renderProviderCard(el: HTMLElement, plugin: PiPlugin, pid: string, p: P
 	};
 	btn("refresh-cw", "Check server and look for new models", () => new ProviderDialog(plugin.app, plugin, { id: pid, entry: p }, rerender, true).open());
 	btn("pencil", "Edit provider", () => new ProviderDialog(plugin.app, plugin, { id: pid, entry: p }, rerender).open());
-	btn("trash-2", "Remove provider", async () => {
-		if (!(await plugin.confirm(`Remove provider "${pid}"?`, `This removes it and its ${p.models?.length ?? 0} model(s) from models.json. A backup is kept in models.json.bak.`))) return;
-		plugin.piConfig.removeProvider(pid);
-		await plugin.refreshModels();
-		rerender();
+	btn("trash-2", "Remove provider", () => {
+		void (async () => {
+			if (!(await plugin.confirm(`Remove provider "${pid}"?`, `This removes it and its ${p.models?.length ?? 0} model(s) from models.json. A backup is kept in models.json.bak.`))) return;
+			plugin.piConfig.removeProvider(pid);
+			await plugin.refreshModels();
+			rerender();
+		})().catch((error: unknown) => new Notice(`Could not remove provider: ${String(error)}`));
 	});
 
 	if (p.baseUrl) {
@@ -123,10 +125,10 @@ function renderProviderCard(el: HTMLElement, plugin: PiPlugin, pid: string, p: P
 			pill.title = tip ?? "";
 		};
 		setPill("checking", "Checking…");
-		plugin.health.check(p.baseUrl, p.apiKey, true).then((h) => {
+		void plugin.health.check(p.baseUrl, p.apiKey, true).then((h) => {
 			if (h.state === "up") setPill("up", "Running");
 			else setPill("down", "Not responding", h.error);
-		});
+		}).catch(() => setPill("down", "Not responding", "Could not check server."));
 	}
 
 	const list = card.createDiv({ cls: "pi-model-rows" });

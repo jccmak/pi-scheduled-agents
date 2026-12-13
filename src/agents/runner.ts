@@ -4,7 +4,7 @@ import * as path from "path";
 import { PiRecord, PiRpcClient, RpcTimeoutError } from "../rpc";
 import type { LaunchSpec } from "../runtime";
 import { AgentSpec, expandTemplate } from "./agentFile";
-import { canList, canRead, describePolicy, effectiveRunPolicy, isHidden, RunPolicy, VaultAgentPermissions } from "./policy";
+import { policyWithoutAgentFolder, canList, canRead, describePolicy, effectiveRunPolicy, isHidden, RunPolicy, VaultAgentPermissions } from "./policy";
 import { RevisionRequest, StagingManifest, StagingSession } from "./staging";
 import { drainWrites, ToolContext } from "./tools";
 import { normalizeVaultPath, VaultAccess } from "./vaultAccess";
@@ -167,7 +167,7 @@ export function policyFor(spec: AgentSpec, agentsFolder: string, now: Date, extr
 		writes: spec.writes,
 		exclude: spec.exclude,
 		// An empty entry would hide the whole vault (an empty folder matches everything), so drop those.
-		hidden: [agentsFolder, ".obsidian", ".pi-temp", ".trash", ...extraHidden.map(normalizeVaultPath).filter(Boolean)],
+		hidden: [agentsFolder, ".pi-temp", ".trash", ...extraHidden.map(normalizeVaultPath).filter(Boolean)],
 		// create_draft adds ".md"; the policy must name the same file.
 		output: output === undefined ? undefined : /\.md$/i.test(output) ? output : `${output}.md`,
 	};
@@ -244,7 +244,7 @@ export async function buildTaskMessage(
 	const linked = [...new Set([...spec.instructions.matchAll(/\[\[([^\]|#]+)(?:#[^\]|]*)?(?:\|[^\]]*)?\]\]/g)].map((m) => m[1].trim()))];
 	const agents = agentsFolder ? normalizeVaultPath(agentsFolder).toLowerCase() : "";
 	// The policy without the agents folder entry only: other hidden folders (scratch, etc.) stay hidden.
-	const policyWithoutAgents: RunPolicy = { ...policy, hidden: policy.hidden.filter((h) => normalizeVaultPath(h).toLowerCase() !== agents) };
+	const policyWithoutAgents = policyWithoutAgentFolder(policy, agentsFolder ?? "");
 	const inlinable = (p: string): boolean => {
 		if (canRead(p, policy)) return true;
 		const lower = p.toLowerCase();

@@ -256,7 +256,7 @@ export async function sweepAgentArtifacts(vault: VaultAccess, options: Retention
 					const restoreRoot = sourceRun ? active.originalRun : runDest;
 					const restoreManifest = await loadManifest(vault, restoreRoot);
 					if (!restoreManifest || restoreManifest.runId !== runId || isPending(restoreManifest) || auditUnsafe(restoreManifest) || revisionUnsafe(restoreManifest) ||
-						await rawIntentUnsafe(vault, restoreRoot) || !await ownedRunPaths(restoreManifest, active.originalRun, staged, undo) || !await treeMatchesManifest(vault, restoreRoot, restoreManifest)) return "unsafe";
+						await rawIntentUnsafe(vault, restoreRoot) || !ownedRunPaths(restoreManifest, active.originalRun, staged, undo) || !await treeMatchesManifest(vault, restoreRoot, restoreManifest)) return "unsafe";
 					const undoRoot = sourceUndo ? active.originalUndo : undoDest;
 					if (active.hasUndo && (!await folderExists(vault, undoRoot) || !await undoTreeMatchesManifest(vault, undoRoot, restoreManifest))) return "unsafe";
 					if (!active.hasUndo && (sourceUndo || destUndo)) return "ambiguous";

@@ -134,6 +134,22 @@ export function canWrite(path: string, policy: RunPolicy): boolean {
 	return policy.writes.some((f) => underFolder(p, f));
 }
 
+/** Remove only the agent-folder entry added by policyFor; separately protected
+ * folders with the same path must stay hidden for linked instructions. */
+export function policyWithoutAgentFolder(policy: RunPolicy, agentsFolder: string): RunPolicy {
+	const agents = normalizeVaultPath(agentsFolder).toLowerCase();
+	const hidden = [...policy.hidden];
+	const index = hidden.findIndex((entry) => normalizeVaultPath(entry).toLowerCase() === agents);
+	if (index >= 0) hidden.splice(index, 1);
+	return { ...policy, hidden };
+}
+
+/** Stable approval identity includes hidden paths that describePolicy omits. */
+export function approvalPolicyIdentity(policy: RunPolicy): string {
+	const hidden = [...new Set(policy.hidden.map((entry) => normalizeVaultPath(entry).toLowerCase()))].sort();
+	return JSON.stringify({ description: describePolicy(policy), hidden });
+}
+
 /** The prompt's account of the policy. Exclude entries that cover the declared output are left out (the output is writable). */
 export function describePolicy(policy: RunPolicy): string {
 	const reads = policy.reads === null ? "the whole vault" : policy.reads.map((f) => `${f}/`).join(", ");

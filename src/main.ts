@@ -16,7 +16,7 @@ import { isAgentFileText, isOutputChange, pendingChanges, pinnedSpec, policyFor,
 import { runPipeline } from "./agents/pipeline";
 import { legacyApplyBlocker, RevisionRecord, RevisionRequest, revisionChildSucceeded, sha256, StagedChange, StagingManifest } from "./agents/staging";
 import { deleteRunLog, historyToResult, oldRunLogs, readRunHistory, RunHistoryEntry, runHistoryMatchesAgent, runLogPath, writeAggregateLog } from "./agents/runLog";
-import { canRead, canReadLinkedInstruction, canWrite, describePolicy, effectiveRunPolicy, isHidden, pipelineHandoffAllowed, RunPolicy, VaultAgentPermissions } from "./agents/policy";
+import { approvalPolicyIdentity, policyWithoutAgentFolder, canRead, canReadLinkedInstruction, canWrite, describePolicy, effectiveRunPolicy, isHidden, pipelineHandoffAllowed, RunPolicy, VaultAgentPermissions } from "./agents/policy";
 import { normalizeVaultPath } from "./agents/vaultAccess";
 import { blockedWritePaths, findWriteBlocker, legacyWriteBlockers } from "./agents/writeBlocker";
 import { changePermission, effectiveChangePermission, classifyNoteEdit, CHANGE_OPERATION_LABELS, type ChangeOperation, type ChangePermissions } from "./agents/changePermissions";
@@ -370,14 +370,20 @@ export default class PiPlugin extends Plugin {
 		this.agentsChanged();
 	}
 
-	async onunload(): Promise<void> {
+	onunload(): void {
 		this.unloaded = true;
 		if (this.badgeTimer !== null) window.clearTimeout(this.badgeTimer);
 		if (this.changedTimer !== null) window.clearTimeout(this.changedTimer);
 		this.badgeTimer = this.changedTimer = null;
 		for (const ac of this.activeRuns) ac.abort();
-		await this.client.stop(1500);
-		this.bridge.stop();
+		void this.client.stop(1500).catch((error: unknown) => {
+			console.error("Could not stop Pi during unload", error);
+		}).finally(() => this.bridge.stop());
+	}
+
+	/** Include the active Obsidian config directory in every agent access policy. */
+	private agentPolicy(spec: AgentSpec, agentsFolder: string, now: Date, extraHidden: string[] = []) {
+		return policyFor(spec, agentsFolder, now, [...extraHidden, this.app.vault.configDir]);
 	}
 
 	async loadSettings(): Promise<void> {
@@ -727,10 +733,11 @@ export default class PiPlugin extends Plugin {
 		const linked = await this.linkedInstructionNotes(file, spec);
 		const linkedPaths = [...linked.keys()].sort();
 		const policyIdentity = (s: AgentSpec): string => {
-			const policy = effectiveRunPolicy(policyFor(s, this.agentsFolder, new Date(0)), this.agentPermissions);
+			const scratch = this.scratchVaultPath();
+			const policy = effectiveRunPolicy(this.agentPolicy(s, this.agentsFolder, new Date(0), scratch ? [scratch] : undefined), this.agentPermissions);
 			// Output templates are already covered by the source text; hashing their daily expansion would expire approval every day.
 			delete policy.output;
-			return describePolicy(policy);
+			return approvalPolicyIdentity(policy);
 		};
 		const canonical: Record<string, unknown> = {
 			text: text.replace(/\r\n/g, "\n"),
@@ -740,9 +747,9 @@ export default class PiPlugin extends Plugin {
 			linked: linkedPaths.map((p) => [p, linked.get(p)]),
 			policy: policyIdentity(spec),
 		};
-		// Preserve existing proposal fingerprints for agents that explicitly used automatic apply.
+		// Retain the explicit automatic-apply confirmation marker in the fingerprint.
 		if (parsed.raw.apply === "auto" || parsed.raw.apply === "auto-drafts") canonical.applyModeConfirmation = "v0.2";
-		// Only pipelines add the steps to the hash, so approvals of normal agents keep their hashes.
+		// Pipelines also bind approval to each step and its effective policy.
 		if (parsed.steps.length) {
 			canonical.steps = steps.resolved.map((s) => ({
 				path: s.path,
@@ -763,11 +770,11 @@ export default class PiPlugin extends Plugin {
 				modelLocal: this.modelIsLocal(model),
 				destination: model ? (() => { const d = this.resolveModelDestination(model); return d ? `${d.api} · ${safeEndpointForDisplay(d.baseUrl)}` : "Unavailable"; })() : "pi default (unresolved)",
 				linked: linkedPaths,
-				policy: describePolicy(effectiveRunPolicy(policyFor(spec, this.agentsFolder, new Date()), this.agentPermissions)),
+				policy: describePolicy(effectiveRunPolicy(this.agentPolicy(spec, this.agentsFolder, new Date()), this.agentPermissions)),
 				steps: parsed.steps.length
 					? steps.resolved.map((s) => {
 						const d = s.model ? this.resolveModelDestination(s.model) : null;
-						const effective = effectiveRunPolicy(policyFor(s.spec, this.agentsFolder, new Date()), this.agentPermissions);
+						const effective = effectiveRunPolicy(this.agentPolicy(s.spec, this.agentsFolder, new Date()), this.agentPermissions);
 						return { model: s.model, modelLocal: s.modelLocal, linked: [...s.notes.keys()].sort(), destination: d ? `${d.api} · ${safeEndpointForDisplay(d.baseUrl)}` : "pi default (unresolved)", policy: describePolicy(effective), reads: effective.reads, exclude: [...effective.exclude, ...(effective.denied ?? [])] };
 					})
 					: undefined,
@@ -844,7 +851,7 @@ export default class PiPlugin extends Plugin {
 				if (purpose === "automatic" && access === "review") return `${CHANGE_OPERATION_LABELS[item]} requires review.`;
 			}
 			const scratch = this.scratchVaultPath();
-			const policy = effectiveRunPolicy(policyFor(spec, this.agentsFolder, new Date(manifest.createdAt), scratch ? [scratch] : undefined), this.agentPermissions);
+			const policy = effectiveRunPolicy(this.agentPolicy(spec, this.agentsFolder, new Date(manifest.createdAt), scratch ? [scratch] : undefined), this.agentPermissions);
 			if (change.kind === "move") {
 				if (!canRead(change.path, policy) || !canWrite(change.path, policy)) return "The move source is outside the agent's current readable or writable scope.";
 				if (!change.to || !canWrite(change.to, policy)) return "The move destination is outside the agent's current writable scope.";
@@ -994,7 +1001,7 @@ export default class PiPlugin extends Plugin {
 			const approvedModel = agentPath === owner.ownerPath ? fingerprint.model : fingerprint.steps.find((step) => step.path === agentPath)?.model;
 			if (!approvedModel) { early = "This agent is not an approved step of the owning pipeline."; return null; }
 			const scratch = this.scratchVaultPath();
-			const policy = effectiveRunPolicy(policyFor(spec, this.agentsFolder, new Date(run.manifest.createdAt), scratch ? [scratch] : undefined), this.agentPermissions);
+			const policy = effectiveRunPolicy(this.agentPolicy(spec, this.agentsFolder, new Date(run.manifest.createdAt), scratch ? [scratch] : undefined), this.agentPermissions);
 			const targets: Array<{ key: string; kind: string; path: string; to?: string; original: string; current: string; expectedHash: string | null }> = [];
 			for (const item of comments) {
 				const c = run.manifest.changes.find((change) => changeKey(change) === item.changeKey);
@@ -1122,8 +1129,8 @@ export default class PiPlugin extends Plugin {
 		const agents = normalizeVaultPath(this.agentsFolder).toLowerCase();
 		const vault = this.agentVault();
 		const scratch = this.scratchVaultPath();
-		const policy = effectiveRunPolicy(policyFor(spec, this.agentsFolder, new Date(), scratch ? [scratch] : undefined), this.agentPermissions);
-		const withoutAgents: RunPolicy = { ...policy, hidden: policy.hidden.filter((h) => normalizeVaultPath(h).toLowerCase() !== agents) };
+		const policy = effectiveRunPolicy(this.agentPolicy(spec, this.agentsFolder, new Date(), scratch ? [scratch] : undefined), this.agentPermissions);
+		const withoutAgents = policyWithoutAgentFolder(policy, this.agentsFolder);
 		for (const m of spec.instructions.matchAll(/\[\[([^\]|#]+)(?:#[^\]|]*)?(?:\|[^\]]*)?\]\]/g)) {
 			const p = vault.resolveLink(m[1].trim(), file.path);
 			if (!p || out.has(p) || !/\.md$/i.test(p) || vault.isFolder(p)) continue;
@@ -1205,7 +1212,7 @@ export default class PiPlugin extends Plugin {
 		if (!paths.length || spec.steps.length) return;
 		const now = new Date();
 		const scratch = this.scratchVaultPath();
-		const policy = (candidate: AgentSpec) => effectiveRunPolicy(policyFor(candidate, this.agentsFolder, now, scratch ? [scratch] : undefined), this.agentPermissions);
+		const policy = (candidate: AgentSpec) => effectiveRunPolicy(this.agentPolicy(candidate, this.agentsFolder, now, scratch ? [scratch] : undefined), this.agentPermissions);
 		return findWriteBlocker(paths, policy(spec), (folder) => policy({ ...spec, writes: [...spec.writes, folder] }));
 	}
 
@@ -1919,11 +1926,11 @@ export default class PiPlugin extends Plugin {
 					if (authorizationBlocker) throw new Error(`${authorizationBlocker} The pipeline stopped before handing off its summary or drafts.`);
 					const nextStep = steps[r.pipeline?.step ?? 1];
 					const sourceStep = steps[(r.pipeline?.step ?? 1) - 1];
-					const sourcePolicy = r.policy ?? effectiveRunPolicy(policyFor(step, this.agentsFolder, new Date(r.startedAt)), this.agentPermissions);
+					const sourcePolicy = r.policy ?? effectiveRunPolicy(this.agentPolicy(step, this.agentsFolder, new Date(r.startedAt)), this.agentPermissions);
 					// The declared output as this run expanded it.
 					const output = sourcePolicy.output;
 					if (nextStep) {
-						const receivingPolicy = effectiveRunPolicy(policyFor(nextStep.spec, this.agentsFolder, new Date(r.startedAt)), this.agentPermissions);
+						const receivingPolicy = effectiveRunPolicy(this.agentPolicy(nextStep.spec, this.agentsFolder, new Date(r.startedAt)), this.agentPermissions);
 						if (!pipelineHandoffAllowed(sourcePolicy, receivingPolicy, [], [...(sourceStep?.notes.keys() ?? [])], [...nextStep.notes.keys()])) throw new Error("the next step can't read every permitted source folder and linked input, so its summary and drafts were not handed off");
 					}
 					const outputs: { path: string; text: string }[] = [];
@@ -1946,7 +1953,7 @@ export default class PiPlugin extends Plugin {
 						}
 						outputs.push({ path: c.path, text });
 					}
-					if (nextStep && !pipelineHandoffAllowed(sourcePolicy, effectiveRunPolicy(policyFor(nextStep.spec, this.agentsFolder, new Date(r.startedAt)), this.agentPermissions), outputs.map((draft) => draft.path), [...(sourceStep?.notes.keys() ?? [])], [...nextStep.notes.keys()])) {
+					if (nextStep && !pipelineHandoffAllowed(sourcePolicy, effectiveRunPolicy(this.agentPolicy(nextStep.spec, this.agentsFolder, new Date(r.startedAt)), this.agentPermissions), outputs.map((draft) => draft.path), [...(sourceStep?.notes.keys() ?? [])], [...nextStep.notes.keys()])) {
 						throw new Error("a drafted note is outside the next step's readable scope; no drafts or summary were handed off");
 					}
 					return { outputs, notes };
@@ -2048,7 +2055,7 @@ export default class PiPlugin extends Plugin {
 				registerRun: (t, ctx) => this.bridge.registerRun(t, ctx),
 				unregisterRun: (t) => this.bridge.unregisterRun(t),
 				defaultModel: model || undefined,
-				hiddenFolders: scratchRel ? [scratchRel] : undefined,
+				hiddenFolders: [this.app.vault.configDir, ...(scratchRel ? [scratchRel] : [])],
 				agentPermissions: this.agentPermissions,
 				allowDelete: this.agentChangePermissionFor(spec, "delete") !== "blocked",
 				expectedDestination,

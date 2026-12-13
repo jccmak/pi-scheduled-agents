@@ -131,6 +131,8 @@ Scheduled agents are built in. If your Pi setup includes [pi-subagents](https://
 
 ## Scheduled agents
 
+Agent approvals include protected folder boundaries. This update changes the approval fingerprint, so previously approved agents and pipelines need approval again before running. Pending changes tied to an earlier fingerprint cannot be applied under the new approval; review or discard them and run the agent again.
+
 Each agent is a Markdown note in `Agents/`. Its instructions and frontmatter define its schedule, model, and optional folder limits. A chat-created agent saves the selected chat model and starts with the schedule shown in its draft. **Run now** applies permitted changes automatically by default. **Run preview** stages them for inspection.
 
 Select **Agents** in the tab strip or type `/agents`. Use **Agents** to edit schedules, models, and permissions, **Review** for proposed changes, **History** for logs and undo, and **Trash** for recoverable runs. Select **Chat** to return to your conversation and draft.

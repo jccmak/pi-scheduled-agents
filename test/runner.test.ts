@@ -8,7 +8,7 @@ import { after, test } from "node:test";
 import { parse as parseYaml } from "yaml";
 import { parseAgentFile } from "../src/agents/agentFile";
 import { buildTaskMessage, isOutputChange, pendingChanges, pinnedSpec, policyFor, PreviousStep, runAgent, RunHost } from "../src/agents/runner";
-import { canRead, canReadLinkedInstruction, canWrite, effectiveRunPolicy, pipelineHandoffAllowed, RunPolicy, VaultAgentPermissions } from "../src/agents/policy";
+import { approvalPolicyIdentity, policyWithoutAgentFolder, canRead, canReadLinkedInstruction, canWrite, effectiveRunPolicy, pipelineHandoffAllowed, RunPolicy, VaultAgentPermissions } from "../src/agents/policy";
 import { NodeVault } from "../src/agents/nodeVault";
 import { sha256, StagingSession } from "../src/agents/staging";
 import { applyAll } from "../src/agents/apply";
@@ -66,7 +66,7 @@ test("isOutputChange: the declared output matches by path, ignoring case and a m
 test("policyFor: extra hidden folders are added after the built-in ones", () => {
 	const s = spec("reads:\n  - Inbox\nwrites:\n  - Inbox\n");
 	const p = policyFor(s, "Agents", NOW, ["Scratch", " Temp/ "]);
-	assert.deepEqual(p.hidden, ["Agents", ".obsidian", ".pi-temp", ".trash", "Scratch", "Temp"]);
+	assert.deepEqual(p.hidden, ["Agents", ".pi-temp", ".trash", "Scratch", "Temp"]);
 	// Whole-vault reads, so only the hidden list decides: the extra folders are refused, others aren't.
 	const whole: RunPolicy = { ...p, reads: null };
 	assert.equal(canRead("Scratch/a.md", whole), false);
@@ -77,13 +77,33 @@ test("policyFor: extra hidden folders are added after the built-in ones", () => 
 test("policyFor: an empty extra folder does not hide the whole vault", () => {
 	const s = spec("reads:\n  - Inbox\n");
 	const p = policyFor(s, "Agents", NOW, ["", "  "]);
-	assert.deepEqual(p.hidden, ["Agents", ".obsidian", ".pi-temp", ".trash"]);
+	assert.deepEqual(p.hidden, ["Agents", ".pi-temp", ".trash"]);
 	assert.equal(canRead("Inbox/a.md", p), true);
+});
+
+test("policyFor hides a nonstandard Obsidian config folder", () => {
+	const policy = policyFor(spec(), "Agents", NOW, ["vault-configuration"]);
+	assert.equal(canRead("vault-configuration/plugins/secrets.md", policy), false);
+	assert.equal(canWrite("vault-configuration/plugins/secrets.md", policy), false);
+	assert.equal(canRead(".obsidian/plugins/secrets.md", policy), false);
+});
+
+test("agent-folder exception cannot unhide a matching protected config folder", () => {
+	const policy = policyFor(spec(), "vault-configuration", NOW, ["vault-configuration"]);
+	const instructions = policyWithoutAgentFolder(policy, "vault-configuration");
+	assert.equal(canRead("vault-configuration/secret.md", instructions), false);
+});
+
+test("approval policy identity changes when protected folders change", () => {
+	const a = policyFor(spec(), "Agents", NOW, ["config-a"]);
+	const b = policyFor(spec(), "Agents", NOW, ["config-b"]);
+	assert.notEqual(approvalPolicyIdentity(a), approvalPolicyIdentity(b));
+	assert.equal(approvalPolicyIdentity(a), approvalPolicyIdentity(policyFor(spec(), "Agents", NOW, ["CONFIG-A/"])));
 });
 
 test("policyFor: the default extra hidden list is empty", () => {
 	const p = policyFor(spec(), "Agents", NOW);
-	assert.deepEqual(p.hidden, ["Agents", ".obsidian", ".pi-temp", ".trash"]);
+	assert.deepEqual(p.hidden, ["Agents", ".pi-temp", ".trash"]);
 });
 
 test("policyFor: an output without .md gets .md appended, expanded from the template", () => {
@@ -207,6 +227,16 @@ test("buildTaskMessage: tells the agent where to create its output, with .md", a
 	const s = spec("reads:\n  - Inbox\noutput: Reports/{{date}} Summary", "Do it.");
 	const task = await buildTaskMessage(s, vault, policyFor(s, "Agents", NOW), NOW);
 	assert.match(task, /Put your result in a new note at "Reports\/2026-12-05 Summary\.md" using create_draft\./);
+});
+
+test("buildTaskMessage never inlines configuration when its folder equals the agents folder", async () => {
+	const dir = tmpDir();
+	writeFiles(dir, { "Shared/Secret.md": "CONFIGURATION SECRET CONTENT" });
+	const vault = new NodeVault(dir, parseYaml);
+	const agent = spec("", "Follow [[Secret]].");
+	const policy = policyFor(agent, "Shared", NOW, ["Shared"]);
+	const task = await buildTaskMessage(agent, vault, policy, NOW, "Shared");
+	assert.doesNotMatch(task, /CONFIGURATION SECRET CONTENT/);
 });
 
 test("buildTaskMessage: inlines instruction notes from the agents folder, but never staged ones", async () => {

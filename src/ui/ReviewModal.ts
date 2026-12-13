@@ -188,10 +188,10 @@ export class ReviewModal extends Modal {
 		const selected = [...this.selected].filter((key) => applyable.some((c) => changeKey(c) === key));
 		if (pendingCount) {
 			this.button(this.footEl, "Discard remaining", (el) => this.onDiscardRemaining(el, pendingCount));
-			this.button(this.footEl, selected.length === applyable.length ? "Apply all" : `Apply ${selected.length} changes`, () => this.act(async (run, vault) => {
+			this.button(this.footEl, selected.length === applyable.length ? "Apply all" : `Apply ${selected.length} changes`, () => void this.act(async (run, vault) => {
 				const { applied, skipped } = await applyAll(vault, run, this.plugin.undoRoot(), new Set(selected), (change, contents) => this.plugin.stagedApplyBlocker(run.manifest, change, "review", run.root, contents), "review", this.plugin.changePermissionFor("overwrite") !== "blocked");
 				return applyAllNote(applied, skipped);
-			}), "mod-cta", selected.length === 0);
+			}).catch((error: unknown) => new Notice(`Could not apply changes: ${error instanceof Error ? error.message : String(error)}`)), "mod-cta", selected.length === 0);
 			const revisions = this.pendingRevisionKeys().map((changeKey) => ({ changeKey, comment: this.revisionComments.get(changeKey)?.trim() ?? "" }));
 			this.revisionSendButton = undefined;
 			if (revisions.length) this.revisionSendButton = this.button(this.footEl, `Send ${revisions.length} for revision`, () => void this.sendRevision(this.currentRevisionChanges()), "", revisions.some((r) => !r.comment));
