@@ -1,7 +1,7 @@
 {
   "id": "pi-copilot",
   "name": "Pi Scheduled Agents",
-  "version": "0.2.18",
+  "version": "0.2.19",
   "minAppVersion": "1.8.7",
   "description": "Create and schedule Pi agents to organize notes with local models.",
   "author": "jccmak",

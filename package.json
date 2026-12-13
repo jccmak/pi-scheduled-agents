@@ -1,6 +1,6 @@
 {
   "name": "obsidian-pi-scheduled-agents",
-  "version": "0.2.18",
+  "version": "0.2.19",
   "description": "Create and schedule Pi agents to organize notes with local models.",
   "main": "main.js",
   "private": true,

@@ -100,9 +100,10 @@ The extension and skills are embedded in `main.js` and written to `~/.obsidian-p
 
 General → **Which pi to use**:
 
-- **Auto:** your installed Pi from PATH, otherwise a previous self-contained installation if one exists.
+- **Auto:** your installed Pi from PATH.
 - **My installed pi:** optionally set an explicit Pi or Node path.
-- **Previous self-contained installation:** use an installation created by an older plugin version. The plugin does not install or update Pi, Node.js or packages.
+
+The plugin does not install or update Pi, Node.js or packages.
 
 On macOS and Linux, PATH is read from your login shell, because GUI apps often miss nvm or Homebrew. On Windows, npm's `.cmd` shim is bypassed and `cli.js` is run with Node directly.
 
@@ -119,7 +120,7 @@ On macOS and Linux, PATH is read from your login shell, because GUI apps often m
 **Files outside the vault:**
 - `~/.pi/agent/`: Pi's config, shared with terminal Pi. The Models tab edits `models.json` and a few keys in `settings.json`. Existing files are backed up before the plugin changes them. Pi stores chat sessions here.
 - `PI_CODING_AGENT_DIR` can relocate Pi's config, credentials and session files. A `.bak` is created when the plugin updates existing configuration files.
-- `~/.obsidian-pi/` (configurable): any previous self-contained Pi installation, plus the plugin's bundled Pi extension and skills, written there at startup.
+- `~/.obsidian-pi/` (configurable): the plugin's bundled Pi extension and skills, written there at startup.
 - `~/.agents/skills/` and configured Pi skill or package folders may be read when Pi starts.
 - Connection diagnostics write a temporary JSON result to the operating system's temp folder and delete it when finished.
 
@@ -132,8 +133,6 @@ Scheduled agents are built in. If your Pi setup includes [pi-subagents](https://
 - **Vault boundary.** For an unversioned, unfiltered `npm:pi-subagents` declaration, the plugin attempts to register its guard with the configured package. Known subagent tools are blocked if registration fails or no supported hook is found. A different active package copy, slash command or arbitrary extension can bypass this check. Treat child-agent confinement as best effort; it is not an OS sandbox.
 
 ## Scheduled agents
-
-Agent approvals include protected folder boundaries. This update changes the approval fingerprint, so previously approved agents and pipelines need approval again before running. Pending changes tied to an earlier fingerprint cannot be applied under the new approval; review or discard them and run the agent again.
 
 Each agent is a Markdown note in `Agents/`. Its instructions and frontmatter define its schedule, model, and optional folder limits. A chat-created agent saves the selected chat model and starts with the schedule shown in its draft. **Run now** applies permitted changes automatically by default. **Run preview** stages them for inspection.
 
@@ -223,7 +222,7 @@ To reload the plugin in an open test vault, enable [Hot Reload](https://github.c
 
 ## Acknowledgements
 
-- [pi](https://pi.dev) by Earendil Works (MIT) is the agent this plugin hosts. The plugin doesn't bundle pi. It runs your separately installed copy, or a previous installation made by an older version of the plugin.
+- [pi](https://pi.dev) by Earendil Works (MIT) is the agent this plugin hosts. The plugin doesn't bundle pi; it runs your separately installed copy.
 - The chat and settings UX is inspired by [Copilot for Obsidian](https://github.com/logancyang/obsidian-copilot) by Logan Yang. Copilot is AGPL-3.0. This plugin was written from scratch and contains none of Copilot's code. The resemblance is in interaction patterns only.
 - Written by jccmak with the help of Claude (Anthropic).
 
